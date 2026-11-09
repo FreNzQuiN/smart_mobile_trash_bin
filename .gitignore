@@ -1,0 +1,5 @@
+secrets.h
+.env
+build/
+*.bin
+*.elf

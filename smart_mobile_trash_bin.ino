@@ -1,7 +1,24 @@
-#define BLYNK_TEMPLATE_ID   "TMPLxxxxxxxxx"
-#define BLYNK_TEMPLATE_NAME "Smart Mobile Trash Bin"
-#define BLYNK_AUTH_TOKEN    "GANTI_DENGAN_TOKEN_DEVICE"
 #define BLYNK_PRINT Serial
+
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+
+#ifndef BLYNK_TEMPLATE_ID
+#define BLYNK_TEMPLATE_ID   "TMPLxxxxxxxxx"
+#endif
+#ifndef BLYNK_TEMPLATE_NAME
+#define BLYNK_TEMPLATE_NAME "Smart Mobile Trash Bin"
+#endif
+#ifndef BLYNK_AUTH_TOKEN
+#define BLYNK_AUTH_TOKEN    "GANTI_DENGAN_TOKEN_DEVICE"
+#endif
+#ifndef WIFI_SSID
+#define WIFI_SSID           "GANTI_NAMA_WIFI"
+#endif
+#ifndef WIFI_PASS
+#define WIFI_PASS           "GANTI_PASSWORD_WIFI"
+#endif
 
 #include <WiFi.h>
 #include <BlynkSimpleEsp32.h>
@@ -10,9 +27,6 @@
 #ifndef ESP_ARDUINO_VERSION_MAJOR
 #define ESP_ARDUINO_VERSION_MAJOR 2
 #endif
-
-char WIFI_SSID[] = "GANTI_NAMA_WIFI";
-char WIFI_PASS[] = "GANTI_PASSWORD_WIFI";
 
 const uint8_t PIN_ENA = 25;
 const uint8_t PIN_IN1 = 26;

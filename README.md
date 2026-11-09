@@ -6,6 +6,8 @@ Firmware untuk prototipe tempat sampah roda empat berbasis ESP32: kendali gerak 
 
 Berkas utama: `smart_mobile_trash_bin.ino` (satu berkas, siap dibuka di Arduino IDE).
 
+Kredensial: `secrets.h`, dibuat dengan menyalin `secrets.example.h` (bagian 5.6). File itu tidak ikut ter-push karena sudah ada di `.gitignore`.
+
 Gambar susunan board: `susunan_board.png` — tampak atas chassis dengan posisi tiap modul dan tabel koneksi bernomor. Sumbernya `susunan_board.html` bila perlu diubah (buka di browser, ubah teks, cetak ulang).
 
 ## 1. Kebutuhan perangkat lunak
@@ -15,8 +17,10 @@ Gambar susunan board: `susunan_board.png` — tampak atas chassis dengan posisi 
 | Arduino IDE | 2.x |
 | Board package ESP32 | `esp32` by Espressif. Kode mendukung core 2.x (`ledcSetup`) maupun 3.x (`ledcAttach`) secara otomatis |
 | Library Blynk | *Blynk* by Volodymyr Shymanskyy, **versi ≥ 1.3.5** (wajib bila memakai board package 3.x) |
-| Library HX711 | *HX711 Arduino Library* by Bogdan Necula (Library Manager) |
+| Library HX711 | *HX711 Arduino Library* by Bogdan Necula, **versi ≥ 0.7.4** (dibutuhkan oleh `wait_ready_timeout`) |
 | Akun Blynk | Blynk IoT (Blynk.Cloud), bukan Blynk Legacy |
+
+Setelan Arduino IDE sebelum upload: Board **ESP32 Dev Module**, Upload Speed **921600**, Flash Size **4MB**, Partition Scheme **Default**, Port COM yang muncul saat board dicolok. Kalau board tidak muncul, pasang driver CH340 atau CP210x sesuai chip USB di board.
 
 ## 2. Peta pin
 
@@ -133,9 +137,13 @@ Kode event harus sama persis dengan yang ada di sketch, kalau tidak notifikasi t
 
 **5.6 Isi sketch lalu upload**
 
-1. Baris 1–3: `BLYNK_TEMPLATE_ID`, `BLYNK_TEMPLATE_NAME`, `BLYNK_AUTH_TOKEN`.
-2. Baris 14–15: `WIFI_SSID` dan `WIFI_PASS`. Gunakan jaringan **2,4 GHz** — ESP32 tidak bisa terhubung ke Wi-Fi 5 GHz, jadi hotspot ponsel juga harus diatur ke 2,4 GHz.
-3. Upload, buka Serial Monitor 115200. Sketch ini menyambung tanpa memblokir program, jadi tulisan `Menghubungkan ke Blynk...` boleh muncul beberapa kali sebelum perangkat online.
+Kredensial tidak ditulis di dalam sketch, melainkan di file `secrets.h` yang tidak ikut ter-push.
+
+1. Di folder sketch, salin `secrets.example.h` menjadi `secrets.h` (Windows: `copy secrets.example.h secrets.h`).
+2. Buka `secrets.h` dan isi `BLYNK_TEMPLATE_ID`, `BLYNK_TEMPLATE_NAME`, `BLYNK_AUTH_TOKEN`, `WIFI_SSID`, `WIFI_PASS`.
+3. Sketch memanggil `#if __has_include("secrets.h")`, jadi tanpa file itu program tetap kompilasi memakai placeholder di dalam `.ino` — tetapi tidak akan pernah terhubung. `secrets.h` sudah terdaftar di `.gitignore`, sehingga token dan password tidak masuk repo.
+4. Gunakan jaringan **2,4 GHz** — ESP32 tidak bisa terhubung ke Wi-Fi 5 GHz, jadi hotspot ponsel juga harus diatur ke 2,4 GHz.
+5. Upload, buka Serial Monitor 115200. Sketch ini menyambung tanpa memblokir program, jadi tulisan `Menghubungkan ke Blynk...` boleh muncul beberapa kali sebelum perangkat online.
 
 **5.7 Susun dashboard di aplikasi Blynk**
 
