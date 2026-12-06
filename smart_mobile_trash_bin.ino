@@ -51,6 +51,11 @@ const uint8_t PWM_RESOLUTION = 8;
 const uint8_t PWM_CH_LEFT = 0;
 const uint8_t PWM_CH_RIGHT = 1;
 
+const bool MOTOR_LEFT_INVERT = false;
+const bool MOTOR_RIGHT_INVERT = false;
+const uint8_t MOTOR_LEFT_TRIM_PCT = 100;
+const uint8_t MOTOR_RIGHT_TRIM_PCT = 100;
+
 const float DIST_BRAKE_CM = 28.0;
 const float DIST_RELEASE_CM = 33.0;
 const float DIST_SLOW_CM = 40.0;
@@ -162,13 +167,18 @@ void pwmSetRight(uint8_t percent) {
 }
 
 void setWheel(uint8_t pinInA, uint8_t pinInB, bool isLeft, int8_t dir, uint8_t percent) {
+  bool invert = isLeft ? MOTOR_LEFT_INVERT : MOTOR_RIGHT_INVERT;
+  if (invert) dir = -dir;
+  uint8_t trim = isLeft ? MOTOR_LEFT_TRIM_PCT : MOTOR_RIGHT_TRIM_PCT;
+  uint16_t outPct = (uint16_t)percent * trim / 100;
+  if (outPct > 100) outPct = 100;
   digitalWrite(pinInA, dir > 0 ? HIGH : LOW);
   digitalWrite(pinInB, dir < 0 ? HIGH : LOW);
   if (dir == 0) {
     if (isLeft) pwmSetLeft(0); else pwmSetRight(0);
     return;
   }
-  if (isLeft) pwmSetLeft(percent); else pwmSetRight(percent);
+  if (isLeft) pwmSetLeft((uint8_t)outPct); else pwmSetRight((uint8_t)outPct);
 }
 
 void driveWheels(int8_t leftDir, int8_t rightDir, uint8_t percent) {
