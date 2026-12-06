@@ -5,13 +5,13 @@
 #endif
 
 #ifndef BLYNK_TEMPLATE_ID
-#define BLYNK_TEMPLATE_ID   "TMPLxxxxxxxxx"
+#define BLYNK_TEMPLATE_ID   "TMPL_GANTI"
 #endif
 #ifndef BLYNK_TEMPLATE_NAME
 #define BLYNK_TEMPLATE_NAME "Smart Mobile Trash Bin"
 #endif
 #ifndef BLYNK_AUTH_TOKEN
-#define BLYNK_AUTH_TOKEN    "GANTI_DENGAN_TOKEN_DEVICE"
+#define BLYNK_AUTH_TOKEN    "GANTI_AUTH_TOKEN"
 #endif
 #ifndef WIFI_SSID
 #define WIFI_SSID           "GANTI_NAMA_WIFI"
@@ -51,7 +51,7 @@ const uint8_t PWM_RESOLUTION = 8;
 const uint8_t PWM_CH_LEFT = 0;
 const uint8_t PWM_CH_RIGHT = 1;
 
-const bool MOTOR_LEFT_INVERT = false;
+const bool MOTOR_LEFT_INVERT = true;
 const bool MOTOR_RIGHT_INVERT = false;
 const uint8_t MOTOR_LEFT_TRIM_PCT = 100;
 const uint8_t MOTOR_RIGHT_TRIM_PCT = 100;
@@ -59,27 +59,32 @@ const uint8_t MOTOR_RIGHT_TRIM_PCT = 100;
 const float DIST_BRAKE_CM = 28.0;
 const float DIST_RELEASE_CM = 33.0;
 const float DIST_SLOW_CM = 40.0;
-const float DIST_MAX_CM = 200.0;
+const float DIST_MAX_CM = 500.0;
 const uint8_t SPEED_NORMAL_PCT = 100;
 const uint8_t SPEED_SLOW_PCT = 50;
+const unsigned long SPEED_RAMP_MS = 800;
 
 const float WEIGHT_PARTIAL_G = 500.0;
 const float WEIGHT_FULL_G = 1000.0;
 const float WEIGHT_REARM_G = 950.0;
 const float WEIGHT_CAPACITY_G = 1000.0;
 const float CALIBRATION_FACTOR = -705.0;
+const float WEIGHT_SANITY_MAX_G = 5000.0;
 
 const bool IR_ACTIVE_LOW = true;
 const unsigned long IR_DEBOUNCE_MS = 500;
-const unsigned long TRASH_STATUS_HOLD_MS = 3000;
+const unsigned long TRASH_STATUS_HOLD_MS = 6500;
 
 const unsigned long DIST_INTERVAL_MS = 60;
 const unsigned long WEIGHT_INTERVAL_MS = 120;
-const unsigned long DASHBOARD_INTERVAL_MS = 2000;
+const unsigned long DASHBOARD_INTERVAL_MS = 5000;
 const unsigned long RECONNECT_INTERVAL_MS = 10000;
 const unsigned long ECHO_TIMEOUT_MS = 500;
+const unsigned long ECHO_PULSE_TIMEOUT_US = 30000;
 const uint8_t DIST_HISTORY_SIZE = 3;
+const uint8_t DIST_KNOWN_MIN_SAMPLES = 3;
 const unsigned long CONNECT_TIMEOUT_MS = 5000;
+const unsigned long SENSOR_FAULT_MS = 5000;
 
 const unsigned long BUZZ_BLOCK_PERIOD_MS = 300;
 const unsigned long BUZZ_BLOCK_ON_MS = 150;
@@ -109,6 +114,14 @@ enum MoveCommand : uint8_t {
 HX711 scale;
 
 MoveCommand g_command = MOVE_STOP;
+MoveCommand g_appliedCommand = MOVE_STOP;
+
+float g_speedPctF = 0.0f;
+uint8_t g_speedPct = 0;
+uint8_t g_rampTargetPct = 0;
+float g_rampFromPct = 0.0f;
+unsigned long g_rampStartMs = 0;
+bool g_ramping = false;
 
 float g_distanceCm = DIST_MAX_CM;
 float g_effectiveDistanceCm = DIST_MAX_CM;
@@ -119,6 +132,10 @@ unsigned long g_lastEchoMs = 0;
 unsigned long g_lastDistMs = 0;
 bool g_obstacleBlocked = false;
 bool g_obstacleNear = false;
+bool g_distanceKnown = false;
+unsigned long g_lastKnownMs = 0;
+bool g_sensorWarned = false;
+bool g_brakeLogged = true;
 
 bool g_irRaw = false;
 bool g_irStable = false;
@@ -186,11 +203,21 @@ void driveWheels(int8_t leftDir, int8_t rightDir, uint8_t percent) {
   setWheel(PIN_IN1, PIN_IN2, false, rightDir, percent);
 }
 
+void logBrake(bool active) {
+  if (active == g_brakeLogged) return;
+  g_brakeLogged = active;
+  Serial.print(active ? "REM @ " : "LEPAS REM @ ");
+  Serial.print(g_effectiveDistanceCm, 0);
+  Serial.println(" cm");
+}
+
 void coastWheels() {
   driveWheels(0, 0, 0);
+  logBrake(false);
 }
 
 void brakeWheels() {
+  logBrake(true);
   digitalWrite(PIN_IN1, HIGH);
   digitalWrite(PIN_IN2, HIGH);
   digitalWrite(PIN_IN3, HIGH);
@@ -205,7 +232,7 @@ float readUltrasonicCm() {
   digitalWrite(PIN_TRIG, HIGH);
   delayMicroseconds(10);
   digitalWrite(PIN_TRIG, LOW);
-  unsigned long duration = pulseIn(PIN_ECHO, HIGH, 12000UL);
+  unsigned long duration = pulseIn(PIN_ECHO, HIGH, ECHO_PULSE_TIMEOUT_US);
   if (duration == 0) return -1.0;
   return (float)duration * 0.0343f / 2.0f;
 }
@@ -242,13 +269,24 @@ void serviceDistance() {
   float smoothed = medianDistance();
   if (smoothed > 0.0) g_distanceCm = smoothed;
 
-  bool echoValid = (now - g_lastEchoMs) <= ECHO_TIMEOUT_MS;
+  bool echoValid = g_lastEchoMs != 0 && (now - g_lastEchoMs) <= ECHO_TIMEOUT_MS;
   if (!echoValid) {
     g_distHistoryCount = 0;
     g_distHistoryIndex = 0;
     g_distanceCm = DIST_MAX_CM;
   }
-  g_effectiveDistanceCm = echoValid ? g_distanceCm : DIST_MAX_CM;
+
+  g_distanceKnown = echoValid && g_distHistoryCount >= DIST_KNOWN_MIN_SAMPLES;
+  if (g_distanceKnown) {
+    g_lastKnownMs = now;
+    g_sensorWarned = false;
+  }
+  g_effectiveDistanceCm = g_distanceKnown ? g_distanceCm : DIST_MAX_CM;
+
+  if (!g_distanceKnown && !g_sensorWarned && now - g_lastKnownMs >= SENSOR_FAULT_MS) {
+    g_sensorWarned = true;
+    Serial.println("Jarak depan tidak diketahui: sensor belum membaca, kabel lepas, atau ruang kosong di luar jangkauan sensor. Maju dan belok ditolak sampai jarak terbaca.");
+  }
 
   if (g_effectiveDistanceCm < DIST_BRAKE_CM) {
     g_obstacleBlocked = true;
@@ -291,7 +329,7 @@ void serviceWeight() {
   if (!scale.is_ready()) return;
 
   float sample = scale.get_units(1);
-  if (isnan(sample) || sample < 0.0) return;
+  if (isnan(sample) || sample < 0.0 || sample > WEIGHT_SANITY_MAX_G) return;
 
   if (!g_weightPrimed) {
     g_weightG = sample;
@@ -314,20 +352,39 @@ String trashStatusText() {
   return "Menunggu sampah";
 }
 
-void serviceMotion() {
-  if (!Blynk.connected()) {
-    brakeWheels();
-    return;
+void resetRamp(uint8_t speed) {
+  g_speedPctF = (float)speed;
+  g_speedPct = speed;
+  g_rampFromPct = (float)speed;
+  g_rampTargetPct = speed;
+  g_ramping = false;
+}
+
+void setRampTarget(uint8_t target) {
+  if (g_ramping && target == g_rampTargetPct) return;
+  if (!g_ramping && g_speedPct == target) return;
+  g_rampFromPct = g_speedPctF;
+  g_rampTargetPct = target;
+  g_rampStartMs = millis();
+  g_ramping = true;
+}
+
+void serviceSpeedRamp() {
+  if (!g_ramping) return;
+  unsigned long elapsed = millis() - g_rampStartMs;
+  if (elapsed >= SPEED_RAMP_MS) {
+    g_speedPctF = (float)g_rampTargetPct;
+    g_ramping = false;
+  } else {
+    float t = (float)elapsed / (float)SPEED_RAMP_MS;
+    g_speedPctF = g_rampFromPct + ((float)g_rampTargetPct - g_rampFromPct) * t;
   }
+  g_speedPct = (uint8_t)(g_speedPctF + 0.5f);
+}
 
-  if (g_obstacleBlocked && g_command != MOVE_BACKWARD) {
-    brakeWheels();
-    return;
-  }
-
-  uint8_t percent = g_obstacleNear ? SPEED_SLOW_PCT : SPEED_NORMAL_PCT;
-
-  switch (g_command) {
+void applyMotion(MoveCommand cmd, uint8_t percent) {
+  if (percent > 0) logBrake(false);
+  switch (cmd) {
     case MOVE_FORWARD:
       driveWheels(1, 1, percent);
       break;
@@ -346,6 +403,63 @@ void serviceMotion() {
   }
 }
 
+bool commandUsesFrontSensor(MoveCommand cmd) {
+  return cmd == MOVE_FORWARD || cmd == MOVE_LEFT || cmd == MOVE_RIGHT;
+}
+
+void serviceMotion() {
+  bool frontMotion = commandUsesFrontSensor(g_command)
+                  || (g_speedPct > 0 && commandUsesFrontSensor(g_appliedCommand));
+
+  if (!Blynk.connected()
+      || (!g_distanceKnown && frontMotion)
+      || (g_obstacleBlocked && g_command != MOVE_BACKWARD)) {
+    resetRamp(0);
+    g_appliedCommand = MOVE_STOP;
+    brakeWheels();
+    return;
+  }
+
+  if (g_command == MOVE_STOP) {
+    if (g_speedPct > 0) {
+      setRampTarget(0);
+      serviceSpeedRamp();
+      applyMotion(g_appliedCommand, g_speedPct);
+      return;
+    }
+    resetRamp(0);
+    g_appliedCommand = MOVE_STOP;
+    brakeWheels();
+    return;
+  }
+
+  uint8_t target = g_obstacleNear ? SPEED_SLOW_PCT : SPEED_NORMAL_PCT;
+
+  if (g_appliedCommand != g_command && g_appliedCommand != MOVE_STOP) {
+    if (g_obstacleBlocked) {
+      resetRamp(0);
+      g_appliedCommand = MOVE_STOP;
+      brakeWheels();
+      return;
+    }
+    setRampTarget(0);
+    serviceSpeedRamp();
+    if (g_speedPct > 0) {
+      applyMotion(g_appliedCommand, g_speedPct);
+      return;
+    }
+  }
+
+  if (g_appliedCommand != g_command) {
+    g_appliedCommand = g_command;
+    resetRamp(0);
+  }
+
+  setRampTarget(target);
+  serviceSpeedRamp();
+  applyMotion(g_appliedCommand, g_speedPct);
+}
+
 void setAllLeds(bool green, bool yellow, bool red) {
   digitalWrite(PIN_LED_GREEN, green ? HIGH : LOW);
   digitalWrite(PIN_LED_YELLOW, yellow ? HIGH : LOW);
@@ -362,6 +476,14 @@ void updateBuzzer(unsigned long periodMs, unsigned long onMs) {
 }
 
 void serviceIndicators() {
+  if (!g_distanceKnown && (millis() - g_lastKnownMs) >= SENSOR_FAULT_MS) {
+    bool on = (millis() % 400) < 200;
+    setAllLeds(on, on, on);
+    updateBuzzer(0, 0);
+    g_overallStatus = "Cek kabel ECHO/TRIG";
+    return;
+  }
+
   if (g_obstacleBlocked) {
     setAllLeds(false, false, true);
     updateBuzzer(BUZZ_BLOCK_PERIOD_MS, BUZZ_BLOCK_ON_MS);
@@ -413,12 +535,41 @@ void serviceFullNotification() {
   }
 }
 
+const char* commandName(MoveCommand cmd) {
+  switch (cmd) {
+    case MOVE_FORWARD:  return "MAJU";
+    case MOVE_BACKWARD: return "MUNDUR";
+    case MOVE_LEFT:     return "KIRI";
+    case MOVE_RIGHT:    return "KANAN";
+    default:            return "STOP";
+  }
+}
+
 void serviceDashboard() {
   serviceFullNotification();
 
   unsigned long now = millis();
   if (now - g_lastDashboardMs < DASHBOARD_INTERVAL_MS) return;
   g_lastDashboardMs = now;
+
+  Serial.print("[status] d=");
+  Serial.print(g_effectiveDistanceCm, 0);
+  Serial.print("cm known=");
+  Serial.print(g_distanceKnown ? 1 : 0);
+  Serial.print(" w=");
+  Serial.print(g_weightG, 0);
+  Serial.print("g cmd=");
+  Serial.print(commandName(g_command));
+  Serial.print(" applied=");
+  Serial.print(commandName(g_appliedCommand));
+  Serial.print(" spd=");
+  Serial.print(g_speedPct);
+  Serial.print("% rssi=");
+  Serial.print(WiFi.RSSI());
+  Serial.print(" blynk=");
+  Serial.print(Blynk.connected() ? 1 : 0);
+  Serial.print(" heap=");
+  Serial.println(ESP.getFreeHeap());
 
   if (!Blynk.connected()) return;
 
@@ -522,7 +673,7 @@ void setup() {
   pinMode(PIN_IR, INPUT);
 
   pwmInit();
-  coastWheels();
+  brakeWheels();
   setAllLeds(true, false, false);
   digitalWrite(PIN_BUZZER, LOW);
 

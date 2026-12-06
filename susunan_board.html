@@ -75,7 +75,7 @@
         <line x1="430" y1="120" x2="430" y2="130" stroke="#1d4ed8" stroke-width="2"/>
 
         <rect x="240" y="202" width="180" height="28" rx="5" fill="#fde68a" stroke="#a16207" stroke-width="1.8"/>
-        <text x="330" y="221" font-size="12.5" font-weight="bold" fill="#5a3c04" text-anchor="middle">FC-51 (mulut wadah)</text>
+        <text x="330" y="221" font-size="12.5" font-weight="bold" fill="#5a3c04" text-anchor="middle">KY-032 (mulut wadah)</text>
 
         <rect x="190" y="240" width="280" height="290" rx="10" fill="#e8f0e4" stroke="#3f6b32" stroke-width="2.2"/>
         <text x="330" y="322" font-size="17" font-weight="bold" fill="#2c4a22" text-anchor="middle">WADAH SAMPAH</text>
@@ -153,7 +153,7 @@
 
       </svg>
       <div class="notes">
-        <p>Semua GND disatukan: baterai, L298N, buck, ESP32, HC-SR04, HX711, dan FC-51.</p>
+        <p>Semua GND disatukan: baterai, L298N, buck, ESP32, HC-SR04, HX711, dan KY-032. Jumper EN pada KY-032 tetap terpasang.</p>
         <p>Jumper ENA/ENB pada L298N dilepas agar PWM ESP32 bekerja. Baterai 7,4 V masuk ke L298N dan buck; ESP32 tidak pernah diberi 5 V dari L298N.</p>
       </div>
     </div>
@@ -180,9 +180,9 @@
           <tr><td>GND</td><td>GND</td></tr>
 
           <tr>
-            <td class="n">2</td><td class="mod">FC-51</td>
+            <td class="n">2</td><td class="mod">KY-032</td>
             <td>OUT</td><td>ESP32 <code>GPIO35</code></td>
-            <td>Aktif LOW. VCC 3,3 V, lihat baris 8</td>
+            <td>Aktif LOW. VCC 3,3 V, jumper EN terpasang, lihat baris 8</td>
           </tr>
 
           <tr>
@@ -227,7 +227,7 @@
 
           <tr>
             <td class="n" rowspan="3">8</td><td class="mod" rowspan="3">ESP32</td>
-            <td>3,3 V</td><td>FC-51 VCC</td><td rowspan="3">Rel daya untuk sensor. GND disatukan dengan baterai, L298N, dan buck</td>
+            <td>3,3 V</td><td>KY-032 VCC</td><td rowspan="3">Rel daya untuk sensor. GND disatukan dengan baterai, L298N, dan buck</td>
           </tr>
           <tr><td>3,3 V</td><td>HX711 VCC</td></tr>
           <tr><td>GND</td><td>GND semua modul</td></tr>
