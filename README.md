@@ -26,12 +26,12 @@ Setelan Arduino IDE sebelum upload: Board **ESP32 Dev Module**, Upload Speed **9
 
 | Komponen | Pin modul | GPIO ESP32 | Catatan |
 | --- | --- | --- | --- |
-| L298N | ENA | 25 | PWM kecepatan motor kiri |
-| L298N | IN1 | 26 | Arah motor kiri |
-| L298N | IN2 | 27 | Arah motor kiri |
-| L298N | IN3 | 14 | Arah motor kanan |
-| L298N | IN4 | 13 | Arah motor kanan |
-| L298N | ENB | 33 | PWM kecepatan motor kanan |
+| L298N | ENA | 25 | PWM kecepatan motor kanan |
+| L298N | IN1 | 26 | Arah motor kanan |
+| L298N | IN2 | 27 | Arah motor kanan |
+| L298N | IN3 | 14 | Arah motor kiri |
+| L298N | IN4 | 13 | Arah motor kiri |
+| L298N | ENB | 33 | PWM kecepatan motor kiri |
 | HC-SR04 | TRIG | 5 | Output 3,3 V, aman. GPIO5 pin strapping, efeknya hanya satu pulsa TRIG liar saat boot (tidak berbahaya) |
 | HC-SR04 | ECHO | 18 | **Wajib pembagi tegangan** 1 kΩ + 2 kΩ (keluaran ECHO 5 V) |
 | Sensor IR FC-51 | OUT | 35 | Masukan saja (input-only). Beri daya **3,3 V** agar OUT tidak melebihi 3,6 V. Aktif LOW: LOW = ada objek |

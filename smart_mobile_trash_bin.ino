@@ -138,20 +138,20 @@ String g_overallStatus = "Normal";
 
 void pwmInit() {
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcAttach(PIN_ENA, PWM_FREQ, PWM_RESOLUTION);
   ledcAttach(PIN_ENB, PWM_FREQ, PWM_RESOLUTION);
+  ledcAttach(PIN_ENA, PWM_FREQ, PWM_RESOLUTION);
 #else
   ledcSetup(PWM_CH_LEFT, PWM_FREQ, PWM_RESOLUTION);
-  ledcAttachPin(PIN_ENA, PWM_CH_LEFT);
+  ledcAttachPin(PIN_ENB, PWM_CH_LEFT);
   ledcSetup(PWM_CH_RIGHT, PWM_FREQ, PWM_RESOLUTION);
-  ledcAttachPin(PIN_ENB, PWM_CH_RIGHT);
+  ledcAttachPin(PIN_ENA, PWM_CH_RIGHT);
 #endif
 }
 
 void pwmSetLeft(uint8_t percent) {
   uint32_t duty = (uint32_t)percent * 255 / 100;
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcWrite(PIN_ENA, duty);
+  ledcWrite(PIN_ENB, duty);
 #else
   ledcWrite(PWM_CH_LEFT, duty);
 #endif
@@ -160,7 +160,7 @@ void pwmSetLeft(uint8_t percent) {
 void pwmSetRight(uint8_t percent) {
   uint32_t duty = (uint32_t)percent * 255 / 100;
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcWrite(PIN_ENB, duty);
+  ledcWrite(PIN_ENA, duty);
 #else
   ledcWrite(PWM_CH_RIGHT, duty);
 #endif
@@ -182,8 +182,8 @@ void setWheel(uint8_t pinInA, uint8_t pinInB, bool isLeft, int8_t dir, uint8_t p
 }
 
 void driveWheels(int8_t leftDir, int8_t rightDir, uint8_t percent) {
-  setWheel(PIN_IN1, PIN_IN2, true, leftDir, percent);
-  setWheel(PIN_IN3, PIN_IN4, false, rightDir, percent);
+  setWheel(PIN_IN3, PIN_IN4, true, leftDir, percent);
+  setWheel(PIN_IN1, PIN_IN2, false, rightDir, percent);
 }
 
 void coastWheels() {
