@@ -437,6 +437,14 @@ void serviceDashboard() {
   Blynk.virtualWrite(VP_CAPACITY_STATUS, capacityStatusText());
 }
 
+void restartDistanceGrace() {
+  g_lastEchoMs = 0;
+  g_distHistoryCount = 0;
+  g_distHistoryIndex = 0;
+  g_lastKnownMs = millis();
+  g_sensorWarned = false;
+}
+
 void serviceConnection() {
   if (Blynk.connected()) return;
 
@@ -448,7 +456,9 @@ void serviceConnection() {
 
   brakeWheels();
   Serial.println("Menghubungkan ke Blynk...");
+  unsigned long blockedFromMs = millis();
   Blynk.connect(CONNECT_TIMEOUT_MS);
+  if (millis() - blockedFromMs >= ECHO_TIMEOUT_MS) restartDistanceGrace();
 }
 
 BLYNK_CONNECTED() {
